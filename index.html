@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>浮力與穩定性實驗室 — 阿基米德原理、比重計與船舶穩心</title>
+<meta name="description" content="互動浮力實驗:浮沉平衡、視重、比重計測密度、駁船橫搖穩定性與扶正力臂 GZ 曲線。">
+<style>
+:root{--bg:#0b1620;--card:#12222f;--card2:#0f1d29;--ink:#e8f2f8;--mut:#9db8c7;--acc:#38b6d3;--acc2:#ffb454;--bad:#ff6b6b;--ok:#5fd68a;--line:#23404f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.55}
+header{padding:20px 16px 6px;max-width:980px;margin:auto}
+h1{font-size:1.55rem;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 8px}
+main{max-width:980px;margin:auto;padding:8px 12px 24px;display:grid;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{font-size:1.12rem;margin:0 0 6px}
+h2 .no{color:var(--acc)}
+.note{color:var(--mut);font-size:.88rem;margin:4px 0 10px}
+canvas{width:100%;height:auto;display:block;background:linear-gradient(#0d1c28,#0a141e);border:1px solid var(--line);border-radius:10px;touch-action:none}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 16px;margin:12px 0}
+label{font-size:.9rem;color:var(--mut);display:block}
+label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);margin:4px 0 0}
+select,input[type=number]{width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:1rem}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button{background:#17384a;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font-size:.95rem;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#04222c;font-weight:700;border-color:var(--acc)}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.ro{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ro .k{font-size:.78rem;color:var(--mut)}
+.ro .v{font-size:1.12rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ro .u{font-size:.8rem;color:var(--mut);font-weight:400}
+.status{font-weight:700}
+.st-float{color:var(--ok)}.st-sink{color:var(--bad)}.st-neutral{color:var(--acc2)}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+.formula{background:var(--card2);border-left:3px solid var(--acc);padding:8px 12px;border-radius:0 8px 8px 0;font-size:.92rem;margin:10px 0;overflow-x:auto;white-space:nowrap}
+footer{max-width:980px;margin:auto;padding:0 16px 34px;color:var(--mut);font-size:.85rem}
+.warn{color:var(--acc2)}
+@media(max-width:560px){h1{font-size:1.3rem}.ro .v{font-size:1rem}}
+</style>
+</head>
+<body>
+<header>
+<h1>🛟 浮力與穩定性實驗室</h1>
+<p class="sub">阿基米德原理實測:把物體丟進不同液體、量視重、用比重計測密度,再看看一艘駁船為什麼會扶正——或翻覆。</p>
+</header>
+<main>
+
+<section id="sec-tank">
+<h2><span class="no">實驗一</span> 浮沉水槽</h2>
+<p class="note">拖曳物體上下移動後放開,或按「從水面放下」。液面會因排開體積上升(水槽截面積有限),動力學含二次阻力與附加質量近似。</p>
+<canvas id="tankCanvas" width="760" height="440" aria-label="浮力水槽"></canvas>
+<div class="controls">
+<label>物體材質<select id="matSel"></select></label>
+<label>形狀<select id="shapeSel">
+<option value="box">方塊(邊長 s)</option>
+<option value="sphere">球體(直徑 s)</option>
+<option value="cylinder">圓柱(直徑=高=s,直立)</option>
+</select></label>
+<label>液體<select id="fluidSel"></select></label>
+<label>重力環境<select id="gravSel"></select></label>
+<label>尺寸 s <b id="sizeVal"></b><input type="range" id="sizeRange" min="0.10" max="0.50" step="0.01" value="0.30"></label>
+<label>自訂物體密度 ρ<sub>物</sub> <b id="rhoObjVal"></b><input type="range" id="rhoObjRange" min="50" max="20000" step="10" value="600"></label>
+<label>自訂液體密度 ρ<sub>液</sub> <b id="rhoFluidVal"></b><input type="range" id="rhoFluidRange" min="500" max="14000" step="5" value="1000"></label>
+</div>
+<div class="btnrow">
+<button class="primary" id="btnDrop">從水面放下</button>
+<button id="btnLift">吊到空中</button>
+<button id="btnPush">壓到槽底放開</button>
+</div>
+<div class="formula">平衡時浸沒比例 f = ρ<sub>物</sub> / ρ<sub>液</sub>　|　浮力 F<sub>b</sub> = ρ<sub>液</sub> · V<sub>排</sub> · g　|　吃水深度由形狀幾何反解(球體為球冠體積)</div>
+<div class="readout" id="tankReadout"></div>
+<p class="note" id="tankStatus"></p>
+</section>
+
+<section id="sec-scale">
+<h2><span class="no">實驗二</span> 彈簧秤視重與比重計</h2>
+<p class="note">左:實驗一的物體完全浸沒吊掛時的視重(若浮力大於重量,視重為負,代表需要往下壓的力)。右:比重計——浮筒體積 20 cm³、細管截面積 0.5 cm²、總質量 25 g,量程約 769–1250 kg/m³。</p>
+<canvas id="hydroCanvas" width="760" height="340" aria-label="比重計"></canvas>
+<div class="readout" id="scaleReadout"></div>
+<div class="formula">視重 W′ = (ρ<sub>物</sub> − ρ<sub>液</sub>) · V · g　|　比重計:ρ<sub>液</sub> = m / (V<sub>浮筒</sub> + A<sub>細管</sub> · L),L 為細管浸沒長度</div>
+<div class="btnrow">
+<button id="btnMystery">🎲 換一杯未知液體</button>
+</div>
+<div class="controls">
+<label>依細管刻度估計密度 (kg/m³)<input type="number" id="guessInput" min="500" max="2000" step="1" placeholder="例如 950"></label>
+</div>
+<div class="btnrow"><button class="primary" id="btnGuess">對答案</button></div>
+<p class="note" id="mysteryStatus">未知液體模式:讀出細管浸沒長度 L,代入上式估計密度(誤差 ±15 kg/m³ 內算答對)。</p>
+</section>
+
+<section id="sec-ship">
+<h2><span class="no">實驗三</span> 駁船橫搖穩定性(穩心與扶正力臂)</h2>
+<p class="note">矩形駁船(長 L=12 m)橫傾 θ 時,浸沒截面形心(浮心 B)橫移,產生扶正力臂 GZ。本頁以多邊形裁切數值積分求每個角度的真實 GZ(等排水量),不是小角度近似;小角度時應與 GM·sinθ 一致,可自行對照。</p>
+<canvas id="shipCanvas" width="760" height="400" aria-label="駁船橫傾"></canvas>
+<canvas id="gzCanvas" width="760" height="260" style="margin-top:10px" aria-label="GZ 曲線"></canvas>
+<div class="controls">
+<label>船寬 B <b id="beamVal"></b><input type="range" id="beamRange" min="2" max="8" step="0.1" value="4"></label>
+<label>型深 D <b id="depthVal"></b><input type="range" id="depthRange" min="1" max="4" step="0.1" value="2"></label>
+<label>吃水 T <b id="draftVal"></b><input type="range" id="draftRange" min="0.2" max="3.8" step="0.05" value="1"></label>
+<label>重心高 KG <b id="kgVal"></b><input type="range" id="kgRange" min="0.2" max="4" step="0.05" value="1"></label>
+<label>橫傾角 θ <b id="heelVal"></b><input type="range" id="heelRange" min="-70" max="70" step="0.5" value="15"></label>
+</div>
+<div class="btnrow">
+<button class="primary" id="btnRoll">放開讓它搖擺</button>
+<button id="btnCargoHigh">貨物堆高(KG↑)</button>
+<button id="btnCargoLow">壓艙水(KG↓)</button>
+</div>
+<div class="formula">KB = T/2　|　BM = I/V = (L·B³/12)/(L·B·T) = B²/(12T)　|　GM = KB + BM − KG　|　扶正力矩 = Δ·g·GZ</div>
+<div class="readout" id="shipReadout"></div>
+<p class="note" id="shipStatus"></p>
+</section>
+
+<section>
+<h2>模型說明與簡化</h2>
+<p class="note">
+• 密度為常溫常壓約值(淡水 1000、海水 1025、食用油 910、酒精 789、甘油 1260、冰 917、鋁 2700、鐵 7870、金 19300 kg/m³)。
+<span class="warn">水銀(13550 kg/m³)有劇毒,僅作模擬示範,切勿實際操作。</span><br>
+• 動力學簡化:二次阻力係數 C<sub>d</sub>=1.0、附加質量取 0.5·ρ<sub>液</sub>·V<sub>排</sub>、忽略表面張力、波浪與物體旋轉;圓柱假設保持直立不傾倒。<br>
+• 船舶簡化:矩形駁船、靜水、貨物不移動(無自由液面效應)、搖擺慣量取 Δ·(0.35B)²、阻尼比約 0.08;真實船舶還需考慮甲板上浪、風浪與艙內液體晃動。<br>
+• 浸沒比例與重力大小無關(月球上浮得一樣高,只是力變小)——可切換重力環境驗證。
+</p>
+</section>
+</main>
+<footer>
+<p><strong>免責聲明:</strong>本頁為教育用途的物理模擬,結果經簡化與近似,不構成工程、航海或安全設計依據。實際船舶穩性計算須依船級社規範與專業軟體。水銀有毒,請勿仿效任何涉及水銀的實作。</p>
+</footer>
+
+<script>
+"use strict";
+/* ================= 物理核心 ================= */
+var FLUIDS=[
+ {id:"water",name:"淡水",rho:1000,color:"#1d6fb8"},
+ {id:"seawater",name:"海水",rho:1025,color:"#17608f"},
+ {id:"oil",name:"食用油",rho:910,color:"#c9a227"},
+ {id:"alcohol",name:"酒精",rho:789,color:"#7fb3c8"},
+ {id:"glycerin",name:"甘油",rho:1260,color:"#9a7fc0"},
+ {id:"mercury",name:"水銀(劇毒·僅模擬)",rho:13550,color:"#b9c4cc"},
+ {id:"custom",name:"自訂密度…",rho:1000,color:"#2a9d8f"}
+];
+var MATERIALS=[
+ {id:"wood",name:"木材",rho:600,color:"#b07a45"},
+ {id:"ice",name:"冰",rho:917,color:"#cfe9f5"},
+ {id:"plastic",name:"塑膠(HDPE)",rho:960,color:"#e07a5f"},
+ {id:"aluminium",name:"鋁",rho:2700,color:"#c7ced6"},
+ {id:"iron",name:"鐵",rho:7870,color:"#5b6670"},
+ {id:"gold",name:"金",rho:19300,color:"#f2c94c"},
+ {id:"custom",name:"自訂密度…",rho:600,color:"#8e6cc8"}
+];
+var GRAVITIES=[
+ {id:"earth",name:"地球 9.81 m/s²",g:9.81},
+ {id:"moon",name:"月球 1.62 m/s²",g:1.62},
+ {id:"mars",name:"火星 3.71 m/s²",g:3.71},
+ {id:"jupiter",name:"木星 24.79 m/s²",g:24.79}
+];
+function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
+
+/* 平衡狀態:浸沒比例 = rhoObj/rhoFluid */
+function equilibrium(rhoObj,rhoFluid){
+  var f=rhoObj/rhoFluid;
+  var state = Math.abs(f-1)<1e-9 ? "neutral" : (f<1 ? "float" : "sink");
+  return {state:state, fraction:clamp(f,0,1), rawFraction:f};
+}
+/* 形狀幾何:s 為特徵尺寸(方塊邊長/球直徑/圓柱直徑=高) */
+function shapeHeight(shape,s){return s;}
+function shapeVolume(shape,s){
+  if(shape==="sphere")return Math.PI*s*s*s/6;
+  if(shape==="cylinder")return Math.PI*s*s*s/4;
+  return s*s*s;
+}
+function shapeCrossArea(shape,s){ /* 水平截面積(阻力用近似) */
+  if(shape==="sphere"||shape==="cylinder")return Math.PI*s*s/4;
+  return s*s;
+}
+/* 給吃水深度 draft(0..s),回傳浸沒體積比例 */
+function fractionForDraft(shape,s,draft){
+  var h=clamp(draft,0,s);
+  if(h<=0)return 0;
+  if(h>=s)return 1;
+  if(shape==="sphere"){
+    var R=s/2;
+    return clamp(h*h*(3*R-h)/(4*R*R*R),0,1); /* 球冠體積 / 球體積 */
+  }
+  return h/s; /* 方塊與直立圓柱:線性 */
+}
+/* 反解:給浸沒比例,求吃水深度 */
+function draftForFraction(shape,s,f){
+  f=clamp(f,0,1);
+  if(shape!=="sphere")return f*s;
+  var lo=0,hi=s;
+  for(var i=0;i<60;i++){var mid=(lo+hi)/2; if(fractionForDraft(shape,s,mid)<f)lo=mid; else hi=mid;}
+  return (lo+hi)/2;
+}
+function forces(o){ /* o:{rhoObj,rhoFluid,volume,fraction,g} */
+  var weight=o.rhoObj*o.volume*o.g;
+  var buoy=o.rhoFluid*o.volume*clamp(o.fraction,0,1)*o.g;
+  return {weight:weight,buoyancy:buoy,net:buoy-weight,
+          displacedVolume:o.volume*clamp(o.fraction,0,1),
+          displacedMass:o.rhoFluid*o.volume*clamp(o.fraction,0,1)};
+}
+/* 完全浸沒吊掛視重(可為負) */
+function apparentWeight(rhoObj,rhoFluid,volume,g){
+  return (rhoObj-rhoFluid)*volume*g;
+}
+/* 比重計:m=25g,浮筒 20cm3,細管 0.5cm2,細管長 25cm */
+var HYDRO={mass:0.025,bulbVol:20e-6,stemArea:0.5e-4,stemLen:0.25};
+function hydrometerStem(rhoFluid){ /* 回傳細管浸沒長度 m(可超出量程) */
+  return (HYDRO.mass/rhoFluid - HYDRO.bulbVol)/HYDRO.stemArea;
+}
+function densityFromStem(L){
+  return HYDRO.mass/(HYDRO.bulbVol + HYDRO.stemArea*L);
+}
+function hydrometerRange(){
+  return {min:densityFromStem(HYDRO.stemLen), max:densityFromStem(0)};
+}
+
+/* ===== 駁船穩性 ===== */
+var SHIP_L=12;
+function hydrostatics(p){ /* p:{beam,depth,draft,kg,rho,g} */
+  var B=p.beam,T=p.draft;
+  var vol=SHIP_L*B*T;
+  var KB=T/2;
+  var I=SHIP_L*Math.pow(B,3)/12;
+  var BM=I/vol;
+  var KM=KB+BM;
+  var GM=KM-p.kg;
+  return {volume:vol,displacementKg:vol*p.rho,KB:KB,BM:BM,KM:KM,GM:GM,
+          deckAngleDeg:Math.atan2(2*(p.depth-T),B)*180/Math.PI,
+          bilgeAngleDeg:Math.atan2(2*T,B)*180/Math.PI};
+}
+/* 多邊形裁切:保留 Z<=c 的部分 */
+function clipBelow(poly,c){
+  var out=[];
+  for(var i=0;i<poly.length;i++){
+    var a=poly[i],b=poly[(i+1)%poly.length];
+    var ain=a.z<=c,bin=b.z<=c;
+    if(ain)out.push(a);
+    if(ain!==bin){
+      var t=(c-a.z)/(b.z-a.z);
+      out.push({x:a.x+(b.x-a.x)*t,z:c});
+    }
+  }
+  return out;
+}
+function polyAreaCentroid(poly){
+  var A=0,cx=0,cz=0;
+  for(var i=0;i<poly.length;i++){
+    var a=poly[i],b=poly[(i+1)%poly.length];
+    var cr=a.x*b.z-b.x*a.z;
+    A+=cr;cx+=(a.x+b.x)*cr;cz+=(a.z+b.z)*cr;
+  }
+  A/=2;
+  if(Math.abs(A)<1e-12)return{area:0,x:0,z:0};
+  return {area:Math.abs(A),x:cx/(6*A),z:cz/(6*A)};
+}
+/* 扶正力臂 GZ(theta):等排水量數值積分。theta 弧度,正=右舷下沉 */
+function gzAt(p,theta){
+  var B=p.beam,D=p.depth,T=clamp(p.draft,0.01,D);
+  var corners=[{x:-B/2,z:0},{x:B/2,z:0},{x:B/2,z:D},{x:-B/2,z:D}];
+  var cs=Math.cos(theta),sn=Math.sin(theta);
+  var earth=corners.map(function(q){return{x:q.x*cs+q.z*sn, z:-q.x*sn+q.z*cs};});
+  var target=B*T; /* 浸沒截面積 */
+  var zs=earth.map(function(q){return q.z;});
+  var lo=Math.min.apply(null,zs),hi=Math.max.apply(null,zs);
+  for(var i=0;i<50;i++){
+    var mid=(lo+hi)/2;
+    var area=polyAreaCentroid(clipBelow(earth,mid)).area;
+    if(area<target)lo=mid;else hi=mid;
+  }
+  var sub=clipBelow(earth,(lo+hi)/2);
+  var cen=polyAreaCentroid(sub);
+  var xG=p.kg*sn; /* G 在船體座標 (0,KG) 的大地 X */
+  return cen.x-xG;
+}
+function rightingMoment(p,theta){ /* N·m */
+  return p.rho*SHIP_L*p.beam*clamp(p.draft,0.01,p.depth)*p.g*gzAt(p,theta);
+}
+/* 消失穩性角 AVS(度):GZ 由正轉負處;GM<=0 回傳 0 */
+function angleOfVanishingStability(p){
+  if(hydrostatics(p).GM<=0)return 0;
+  var prev=gzAt(p,0.001);
+  for(var deg=1;deg<=180;deg+=0.5){
+    var gz=gzAt(p,deg*Math.PI/180);
+    if(prev>0&&gz<=0){
+      var lo=deg-0.5,hi=deg;
+      for(var i=0;i<40;i++){var mid=(lo+hi)/2;
+        if(gzAt(p,mid*Math.PI/180)>0)lo=mid;else hi=mid;}
+      return (lo+hi)/2;
+    }
+    prev=gz;
+  }
+  return 180;
+}
+
+/* ================= 狀態與動力學 ================= */
+var TANK={width:1.4,depth:0.8,height:1.25,waterDepth0:0.9};
+TANK.area=TANK.width*TANK.depth;
+var state={
+  material:"wood",shape:"box",fluid:"water",gravity:"earth",
+  size:0.30,rhoObj:600,rhoFluid:1000,g:9.81,
+  yBottom:0.9,vy:0,x:0.7, /* 物體最低點離槽底高度 */
+  mysteryRho:950,mystery:false,
+  ship:{beam:4,depth:2,draft:1,kg:1,heelDeg:15,rolling:false,theta:0,omega:0,capsized:false}
+};
+function objVolume(){return shapeVolume(state.shape,state.size);}
+function objMass(){return state.rhoObj*objVolume();}
+/* 由 yBottom 解液面與吃水(液面上升的隱式方程,定點迭代) */
+function tankGeometry(yBottom){
+  var level=TANK.waterDepth0,draft=0,frac=0;
+  for(var i=0;i<8;i++){
+    draft=clamp(level-yBottom,0,state.size);
+    frac=fractionForDraft(state.shape,state.size,draft);
+    level=TANK.waterDepth0+frac*objVolume()/TANK.area;
+  }
+  draft=clamp(level-yBottom,0,state.size);
+  frac=fractionForDraft(state.shape,state.size,draft);
+  return {level:level,draft:draft,fraction:frac};
+}
+function stepTank(dt){
+  var sub=Math.max(1,Math.round(dt/0.002)),h=dt/sub;
+  for(var i=0;i<sub;i++){
+    var geo=tankGeometry(state.yBottom);
+    var V=objVolume(),m=objMass();
+    var Fb=state.rhoFluid*V*geo.fraction*state.g;
+    var W=m*state.g;
+    var drag=0;
+    if(geo.fraction>0){
+      drag=-0.5*state.rhoFluid*1.0*shapeCrossArea(state.shape,state.size)*state.vy*Math.abs(state.vy)*Math.min(1,geo.fraction+0.2);
+    }
+    var mEff=m+0.5*state.rhoFluid*V*geo.fraction; /* 附加質量近似 */
+    var a=(Fb-W+drag)/mEff;
+    state.vy+=a*h;
+    state.yBottom+=state.vy*h;
+    if(state.yBottom<=0){state.yBottom=0;if(state.vy<0)state.vy=0;}
+    if(state.yBottom>TANK.height){state.yBottom=TANK.height;if(state.vy>0)state.vy=0;}
+  }
+  return tankGeometry(state.yBottom);
+}
+function dropFromSurface(){
+  var eq=equilibrium(state.rhoObj,state.rhoFluid);
+  var d=draftForFraction(state.shape,state.size,Math.min(eq.fraction,1));
+  state.yBottom=TANK.waterDepth0; /* 最低點剛觸水面 */
+  state.vy=0;
+  return d;
+}
+function shipParams(){
+  return {beam:state.ship.beam,depth:state.ship.depth,draft:state.ship.draft,
+          kg:state.ship.kg,rho:state.rhoFluid,g:state.g};
+}
+function stepRoll(dt){
+  var p=shipParams(),s=state.ship;
+  var sub=Math.max(1,Math.round(dt/0.004)),h=dt/sub;
+  var hs=hydrostatics(p);
+  var inertia=hs.displacementKg*Math.pow(0.35*p.beam,2); /* 近似 */
+  var omegaN=Math.sqrt(Math.max(0.01,Math.abs(hs.GM))*p.g)/ (0.35*p.beam);
+  var c=2*0.08*inertia*omegaN; /* 阻尼比 0.08 */
+  for(var i=0;i<sub;i++){
+    var moment=-rightingMoment(p,s.theta)-c*s.omega;
+    s.omega+=moment/inertia*h;
+    s.theta+=s.omega*h;
+    if(s.theta>Math.PI){s.theta=Math.PI;s.omega=0;s.capsized=true;}
+    if(s.theta<-Math.PI){s.theta=-Math.PI;s.omega=0;s.capsized=true;}
+  }
+  s.heelDeg=s.theta*180/Math.PI;
+  return s;
+}
+
+/* ================= UI ================= */
+function $(id){return document.getElementById(id);}
+function fmt(x,d){return Number(x).toLocaleString("zh-Hant",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
+function fillSelect(sel,items,labelFn){
+  items.forEach(function(it){var o=document.createElement("option");o.value=it.id;o.textContent=labelFn(it);sel.appendChild(o);});
+}
+var matSel=$("matSel"),fluidSel=$("fluidSel"),gravSel=$("gravSel");
+fillSelect(matSel,MATERIALS,function(m){return m.name+" ("+m.rho+" kg/m³)";});
+fillSelect(fluidSel,FLUIDS,function(f){return f.name+" ("+f.rho+" kg/m³)";});
+fillSelect(gravSel,GRAVITIES,function(g){return g.name;});
+matSel.value="wood";fluidSel.value="water";gravSel.value="earth";
+
+function currentFluid(){return FLUIDS.filter(function(f){return f.id===state.fluid;})[0];}
+function currentMaterial(){return MATERIALS.filter(function(m){return m.id===state.material;})[0];}
+
+function syncFromControls(){
+  state.material=matSel.value;state.fluid=fluidSel.value;state.gravity=gravSel.value;
+  state.shape=$("shapeSel").value;
+  state.size=parseFloat($("sizeRange").value);
+  var mat=currentMaterial(),flu=currentFluid();
+  state.rhoObj = state.material==="custom" ? parseFloat($("rhoObjRange").value) : mat.rho;
+  state.rhoFluid = state.fluid==="custom" ? parseFloat($("rhoFluidRange").value) : flu.rho;
+  state.g=GRAVITIES.filter(function(g){return g.id===state.gravity;})[0].g;
+  $("sizeVal").textContent=state.size.toFixed(2)+" m";
+  $("rhoObjVal").textContent=fmt(state.rhoObj)+" kg/m³"+(state.material==="custom"?"":"(材質值)");
+  $("rhoFluidVal").textContent=fmt(state.rhoFluid)+" kg/m³"+(state.fluid==="custom"?"":"(液體值)");
+  $("rhoObjRange").disabled=state.material!=="custom";
+  $("rhoFluidRange").disabled=state.fluid!=="custom";
+}
+function ro(k,v,u){return '<div class="ro"><div class="k">'+k+'</div><div class="v">'+v+(u?' <span class="u">'+u+'</span>':'')+'</div></div>';}
+
+function updateTankReadout(){
+  var geo=tankGeometry(state.yBottom);
+  var V=objVolume(),eq=equilibrium(state.rhoObj,state.rhoFluid);
+  var f=forces({rhoObj:state.rhoObj,rhoFluid:state.rhoFluid,volume:V,fraction:geo.fraction,g:state.g});
+  var eqDraft=draftForFraction(state.shape,state.size,eq.fraction);
+  var stTxt=eq.state==="float"?"漂浮":(eq.state==="sink"?"下沉":"中性浮力(懸浮)");
+  var stCls=eq.state==="float"?"st-float":(eq.state==="sink"?"st-sink":"st-neutral");
+  var normal=0;
+  if(state.yBottom<=0.0001&&geo.fraction>0)normal=Math.max(0,f.weight-f.buoyancy);
+  $("tankReadout").innerHTML=
+    ro("平衡狀態",'<span class="status '+stCls+'">'+stTxt+'</span>')+
+    ro("平衡浸沒比例",fmt(eq.fraction*100,1),"%")+
+    ro("平衡吃水深度",fmt(eqDraft*100,1),"cm")+
+    ro("目前吃水",fmt(geo.draft*100,1),"cm")+
+    ro("排開體積",fmt(f.displacedVolume*1000,2),"L")+
+    ro("排開液體質量",fmt(f.displacedMass,2),"kg")+
+    ro("物體質量",fmt(objMass(),2),"kg")+
+    ro("重力 W",fmt(f.weight,1),"N")+
+    ro("浮力 F<sub>b</sub>",fmt(f.buoyancy,1),"N")+
+    ro("淨力(向上+)",fmt(f.net,1),"N")+
+    (normal>0?ro("槽底正向力",fmt(normal,1),"N"):"")+
+    ro("液面高度",fmt(geo.level*100,1),"cm");
+  $("tankStatus").textContent =
+    eq.state==="float" ? "ρ物 < ρ液:浮力在完全浸沒前就足以平衡重量,浸沒比例恰為密度比。" :
+    eq.state==="sink" ? "ρ物 > ρ液:即使完全浸沒,浮力也不足,物體沉到槽底由正向力補足。" :
+    "ρ物 = ρ液:任意深度浮力都等於重量(中性浮力,潛水艇原理)。";
+  /* 視重 */
+  var aw=apparentWeight(state.rhoObj,state.rhoFluid,V,state.g);
+  var loss=state.rhoFluid/state.rhoObj*100;
+  $("scaleReadout").innerHTML=
+    ro("空中重量",fmt(objMass()*state.g,1),"N")+
+    ro("完全浸沒視重",fmt(aw,1),"N")+
+    ro("彈簧秤讀數",fmt(aw/state.g,2),"kg")+
+    ro("重量減輕比例",fmt(Math.min(loss,999),1),"%")+
+    (aw<0?ro("需下壓之力",fmt(-aw,1),"N"):ro("排開液重",fmt(state.rhoFluid*V*state.g,1),"N"));
+}
+function updateShipReadout(){
+  var s=state.ship;
+  s.beam=parseFloat($("beamRange").value);
+  s.depth=parseFloat($("depthRange").value);
+  s.draft=clamp(parseFloat($("draftRange").value),0.2,s.depth*0.95);
+  s.kg=parseFloat($("kgRange").value);
+  if(!s.rolling){s.heelDeg=parseFloat($("heelRange").value);s.theta=s.heelDeg*Math.PI/180;s.capsized=false;}
+  $("beamVal").textContent=s.beam.toFixed(1)+" m";
+  $("depthVal").textContent=s.depth.toFixed(1)+" m";
+  $("draftVal").textContent=s.draft.toFixed(2)+" m";
+  $("kgVal").textContent=s.kg.toFixed(2)+" m";
+  $("heelVal").textContent=s.heelDeg.toFixed(1)+"°";
+  var p=shipParams(),hs=hydrostatics(p);
+  var gz=gzAt(p,s.theta),mom=rightingMoment(p,s.theta);
+  var avs=angleOfVanishingStability(p);
+  var gmCls=hs.GM>0.15?"st-float":(hs.GM>0?"st-neutral":"st-sink");
+  $("shipReadout").innerHTML=
+    ro("排水量 Δ",fmt(hs.displacementKg/1000,1),"t")+
+    ro("KB(浮心高)",fmt(hs.KB,2),"m")+
+    ro("BM(浮心-穩心)",fmt(hs.BM,2),"m")+
+    ro("KM(穩心高)",fmt(hs.KM,2),"m")+
+    ro("GM(定傾高)",'<span class="status '+gmCls+'">'+fmt(hs.GM,2)+'</span>',"m")+
+    ro("目前 GZ",fmt(gz,3),"m")+
+    ro("扶正力矩",fmt(mom/1000,1),"kN·m")+
+    ro("甲板入水角",fmt(hs.deckAngleDeg,1),"°")+
+    ro("消失穩性角 AVS",fmt(avs,1),"°");
+  $("shipStatus").textContent = s.capsized ? "⚠️ 已翻覆(橫傾超過消失穩性角,扶正力矩反轉)。" :
+    hs.GM<=0 ? "⚠️ GM ≤ 0:直立位置不穩定,船會自行傾斜到某個角度(loll)或直接翻覆。降低 KG 或加寬船寬。" :
+    hs.GM<0.15 ? "GM 偏小:扶正力弱,搖擺週期長,實船規範通常要求 GM 有足夠餘裕。" :
+    "GM 為正且 GZ 曲線在 AVS 前保持正值:橫傾時浮心橫移產生扶正力矩。";
+  return {p:p,hs:hs,gz:gz,avs:avs};
+}
+
+/* ===== 繪圖 ===== */
+function ctxOf(id){var c=$(id);try{return c&&c.getContext?c.getContext("2d"):null;}catch(e){return null;}}
+function drawTank(){
+  var ctx=ctxOf("tankCanvas");if(!ctx)return;
+  var W=760,H=440;ctx.clearRect(0,0,W,H);
+  var geo=tankGeometry(state.yBottom);
+  var scale=300; /* px per m */
+  var tankX=110,tankW=TANK.width*scale,floorY=400;
+  var levelY=floorY-geo.level*scale;
+  /* 液體 */
+  ctx.fillStyle=currentFluid().color;ctx.globalAlpha=0.75;
+  ctx.fillRect(tankX,levelY,tankW,floorY-levelY);ctx.globalAlpha=1;
+  /* 水槽壁 */
+  ctx.strokeStyle="#7fa8bd";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(tankX,floorY-TANK.height*scale);ctx.lineTo(tankX,floorY);
+  ctx.lineTo(tankX+tankW,floorY);ctx.lineTo(tankX+tankW,floorY-TANK.height*scale);ctx.stroke();
+  /* 刻度 */
+  ctx.fillStyle="#9db8c7";ctx.font="12px system-ui";ctx.textAlign="right";
+  for(var d=0;d<=1.2;d+=0.2){var y=floorY-d*scale;
+    ctx.fillRect(tankX-6,y,6,1);ctx.fillText(d.toFixed(1)+" m",tankX-10,y+4);}
+  /* 物體 */
+  var s=state.size,cx=tankX+state.x*scale,botY=floorY-state.yBottom*scale,topY=botY-s*scale;
+  ctx.fillStyle=currentMaterial().color;ctx.strokeStyle="#0b1620";ctx.lineWidth=2;
+  ctx.beginPath();
+  if(state.shape==="sphere"){ctx.arc(cx,(botY+topY)/2,s*scale/2,0,Math.PI*2);}
+  else if(state.shape==="cylinder"){ctx.rect(cx-s*scale/2,topY,s*scale,s*scale);}
+  else{ctx.rect(cx-s*scale/2,topY,s*scale,s*scale);}
+  ctx.fill();ctx.stroke();
+  if(state.shape==="cylinder"){ctx.beginPath();ctx.ellipse(cx,topY,s*scale/2,10,0,0,Math.PI*2);ctx.fill();ctx.stroke();}
+  /* 吃水線標記 */
+  if(geo.draft>0.001&&geo.draft<s-0.001){
+    ctx.strokeStyle="#ffb454";ctx.setLineDash([5,4]);ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(cx-s*scale/2-26,levelY);ctx.lineTo(cx+s*scale/2+26,levelY);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#ffb454";ctx.textAlign="left";
+    ctx.fillText("吃水 "+(geo.draft*100).toFixed(1)+" cm",cx+s*scale/2+32,levelY+4);
+  }
+  /* 力箭頭 */
+  var V=objVolume(),f=forces({rhoObj:state.rhoObj,rhoFluid:state.rhoFluid,volume:V,fraction:geo.fraction,g:state.g});
+  var fmax=Math.max(f.weight,f.buoyancy,1);
+  function arrow(x,y,len,dir,color,label){
+    if(len<4)return;
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+dir*len);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,y+dir*(len+9));ctx.lineTo(x-6,y+dir*len);ctx.lineTo(x+6,y+dir*len);ctx.closePath();ctx.fill();
+    ctx.font="13px system-ui";ctx.textAlign="center";ctx.fillText(label,x,y+dir*(len+24)+(dir<0?0:6));
+  }
+  var cy=(botY+topY)/2;
+  arrow(cx-24,cy,90*f.weight/fmax,1,"#ff6b6b","W="+f.weight.toFixed(0)+"N");
+  arrow(cx+24,cy,90*f.buoyancy/fmax,-1,"#5fd68a","Fb="+f.buoyancy.toFixed(0)+"N");
+  ctx.fillStyle="#e8f2f8";ctx.font="14px system-ui";ctx.textAlign="left";
+  ctx.fillText(currentMaterial().name+" ρ="+state.rhoObj+"  /  "+currentFluid().name+" ρ="+state.rhoFluid+" kg/m³",tankX,26);
+  ctx.fillStyle="#9db8c7";ctx.font="12px system-ui";
+  ctx.fillText("拖曳物體上下移動後放開",tankX,46);
+}
+function drawHydro(){
+  var ctx=ctxOf("hydroCanvas");if(!ctx)return;
+  var W=760,H=340;ctx.clearRect(0,0,W,H);
+  var rho=state.mystery?state.mysteryRho:state.rhoFluid;
+  var L=hydrometerStem(rho);
+  var range=hydrometerRange();
+  /* 量筒 */
+  var cylX=300,cylW=160,floorY=310,levelY=90;
+  ctx.fillStyle=state.mystery?"#3a7d5d":currentFluid().color;ctx.globalAlpha=0.7;
+  ctx.fillRect(cylX,levelY,cylW,floorY-levelY);ctx.globalAlpha=1;
+  ctx.strokeStyle="#7fa8bd";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(cylX,50);ctx.lineTo(cylX,floorY);ctx.lineTo(cylX+cylW,floorY);ctx.lineTo(cylX+cylW,50);ctx.stroke();
+  /* 比重計:細管長 25cm 對應 190px */
+  var pxPerM=190/HYDRO.stemLen;
+  var stemTopY=levelY-(HYDRO.stemLen-clamp(L,0,HYDRO.stemLen))*pxPerM;
+  var cx=cylX+cylW/2;
+  ctx.strokeStyle="#e8f2f8";ctx.lineWidth=7;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(cx,stemTopY);ctx.lineTo(cx,levelY+26);ctx.stroke();
+  ctx.fillStyle="#e8f2f8";
+  ctx.beginPath();ctx.ellipse(cx,levelY+58,30,36,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#5b6670";ctx.beginPath();ctx.arc(cx,levelY+82,11,0,Math.PI*2);ctx.fill();
+  /* 刻度:每 50 kg/m3 一格 */
+  ctx.font="11px system-ui";ctx.textAlign="left";
+  for(var r=800;r<=1250;r+=50){
+    var l=hydrometerStem(r);if(l<0||l>HYDRO.stemLen)continue;
+    var y=levelY-(l-clamp(L,0,HYDRO.stemLen))*pxPerM;
+    if(y<stemTopY-2)continue;
+    ctx.strokeStyle="#04222c";ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(cx-9,y);ctx.lineTo(cx+9,y);ctx.stroke();
+    ctx.fillStyle="#cfe3ee";ctx.fillText(String(r),cx+16,y+4);
+  }
+  /* 液面指示 */
+  ctx.strokeStyle="#ffb454";ctx.setLineDash([5,4]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(cylX-40,levelY);ctx.lineTo(cylX+cylW+40,levelY);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#e8f2f8";ctx.font="15px system-ui";ctx.textAlign="left";
+  ctx.fillText(state.mystery?"未知液體":"目前液體:"+currentFluid().name,40,60);
+  ctx.font="13px system-ui";ctx.fillStyle="#9db8c7";
+  var inRange=L>=0&&L<=HYDRO.stemLen;
+  ctx.fillText("細管浸沒 L = "+(L*100).toFixed(1)+" cm",40,88);
+  ctx.fillText("量程 "+range.min.toFixed(0)+"–"+range.max.toFixed(0)+" kg/m³",40,110);
+  if(!inRange)ctx.fillText(L<0?"⚠️ 密度超出量程上限(浮筒未全浸)":"⚠️ 密度低於量程下限(細管全浸)",40,132);
+  else if(!state.mystery)ctx.fillText("反算密度 = "+densityFromStem(L).toFixed(0)+" kg/m³",40,132);
+  else ctx.fillText("用左式估計密度後在下方對答案",40,132);
+  ctx.fillText("刻度非線性:密度越大,刻度越密",40,160);
+  /* 彈簧秤示意(左下) */
+  var aw=apparentWeight(state.rhoObj,state.rhoFluid,objVolume(),state.g);
+  ctx.strokeStyle="#9db8c7";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(90,190);ctx.lineTo(90,214);ctx.stroke();
+  var stretch=clamp(aw/state.g,0,30)*1.6;
+  ctx.beginPath();
+  for(var i=0;i<=8;i++){var yy=214+i*(26+stretch)/8,xx=90+(i%2?9:-9)*(i===0||i===8?0:1);
+    if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);}
+  ctx.stroke();
+  ctx.fillStyle=currentMaterial().color;
+  ctx.fillRect(90-state.size*90,246+stretch,state.size*180,state.size*180);
+  ctx.fillStyle="#e8f2f8";ctx.font="13px system-ui";ctx.textAlign="center";
+  ctx.fillText("視重 "+aw.toFixed(1)+" N",90,196);
+}
+function drawShip(info){
+  var ctx=ctxOf("shipCanvas");if(!ctx)return;
+  var W=760,H=400;ctx.clearRect(0,0,W,H);
+  var p=info.p,s=state.ship,theta=s.theta;
+  var scale=Math.min(560/(p.beam+3),240/(p.depth+2.2));
+  var ox=W/2,waterY=215;
+  /* 水面 */
+  ctx.fillStyle=currentFluid().color;ctx.globalAlpha=0.55;
+  ctx.fillRect(0,waterY,W,H-waterY);ctx.globalAlpha=1;
+  ctx.strokeStyle="#9fd4ea";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,waterY);ctx.lineTo(W,waterY);ctx.stroke();
+  /* 船體(繞水線中心旋轉,吃水保持) */
+  ctx.save();ctx.translate(ox,waterY);ctx.rotate(theta); /* canvas y 向下:正角=右舷下沉 */
+  var B=p.beam*scale,D=p.depth*scale,T=p.draft*scale;
+  ctx.fillStyle="#33566b";ctx.strokeStyle="#cfe3ee";ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.rect(-B/2,-(D-T),B,D);ctx.fill();ctx.stroke();
+  /* 貨物 */
+  ctx.fillStyle="#ffb454";
+  var cargoH=Math.min(D-T-8,54);
+  if(cargoH>6)ctx.fillRect(-B/4,-(D-T)-cargoH,B/2,cargoH);
+  /* G 點 */
+  var gy=T-p.kg*scale;
+  ctx.fillStyle="#ff6b6b";ctx.beginPath();ctx.arc(0,gy,6,0,Math.PI*2);ctx.fill();
+  ctx.font="bold 14px system-ui";ctx.textAlign="left";ctx.fillText("G",10,gy+5);
+  /* B 點(近似畫在浸沒形心:用 gz 反推橫移) */
+  ctx.restore();
+  /* GZ 標註 */
+  ctx.fillStyle="#e8f2f8";ctx.font="14px system-ui";ctx.textAlign="left";
+  ctx.fillText("橫傾 θ = "+s.heelDeg.toFixed(1)+"°   GZ = "+info.gz.toFixed(3)+" m   GM = "+info.hs.GM.toFixed(2)+" m",24,32);
+  ctx.fillStyle="#9db8c7";ctx.font="12px system-ui";
+  ctx.fillText("紅點 G=重心(高度 KG);船寬越大 BM 越大,貨物堆越高 GM 越小",24,54);
+  if(info.hs.GM<=0){ctx.fillStyle="#ff6b6b";ctx.font="bold 15px system-ui";
+    ctx.fillText("⚠️ GM ≤ 0:直立不穩定",24,80);}
+}
+function drawGZ(info){
+  var ctx=ctxOf("gzCanvas");if(!ctx)return;
+  var W=760,H=260;ctx.clearRect(0,0,W,H);
+  var p=info.p;
+  var x0=70,x1=720,y0=30,y1=215;
+  var maxDeg=90,gzMax=0.2,gzMin=-0.2,pts=[];
+  for(var d=0;d<=maxDeg;d+=1){var gz=gzAt(p,d*Math.PI/180);pts.push(gz);
+    gzMax=Math.max(gzMax,gz);gzMin=Math.min(gzMin,gz);}
+  var yZero=y0+(y1-y0)*gzMax/(gzMax-gzMin);
+  function X(deg){return x0+(x1-x0)*deg/maxDeg;}
+  function Y(gz){return yZero-(y1-y0)*gz/(gzMax-gzMin);}
+  ctx.strokeStyle="#23404f";ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0,y1);ctx.lineTo(x1,y1);ctx.stroke();
+  ctx.strokeStyle="#7fa8bd";ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(x0,yZero);ctx.lineTo(x1,yZero);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#9db8c7";ctx.font="12px system-ui";ctx.textAlign="center";
+  for(var d2=0;d2<=90;d2+=15)ctx.fillText(d2+"°",X(d2),y1+18);
+  ctx.textAlign="right";ctx.fillText("GZ (m)",x0-6,y0+4);
+  ctx.fillText(gzMax.toFixed(2),x0-6,Y(gzMax)+4);
+  ctx.fillText(gzMin.toFixed(2),x0-6,Y(gzMin)+4);
+  /* 小角度近似 GM sinθ */
+  ctx.strokeStyle="#ffb454";ctx.lineWidth=1.5;ctx.setLineDash([6,4]);ctx.beginPath();
+  for(var d3=0;d3<=maxDeg;d3+=2){var g2=info.hs.GM*Math.sin(d3*Math.PI/180);
+    if(d3===0)ctx.moveTo(X(d3),Y(g2));else ctx.lineTo(X(d3),Y(g2));}
+  ctx.stroke();ctx.setLineDash([]);
+  /* 真實 GZ */
+  ctx.strokeStyle="#38b6d3";ctx.lineWidth=2.5;ctx.beginPath();
+  pts.forEach(function(gz,i){if(i===0)ctx.moveTo(X(i),Y(gz));else ctx.lineTo(X(i),Y(gz));});
+  ctx.stroke();
+  /* AVS 與目前角度 */
+  if(info.avs>0&&info.avs<90){
+    ctx.strokeStyle="#ff6b6b";ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(X(info.avs),y0);ctx.lineTo(X(info.avs),y1);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#ff6b6b";ctx.textAlign="center";
+    ctx.fillText("AVS "+info.avs.toFixed(0)+"°",X(info.avs),y0-6);
+  }
+  var cur=clamp(Math.abs(state.ship.heelDeg),0,90);
+  ctx.fillStyle="#5fd68a";ctx.beginPath();ctx.arc(X(cur),Y(gzAt(p,cur*Math.PI/180)),5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#38b6d3";ctx.textAlign="left";ctx.font="12px system-ui";
+  ctx.fillText("— 真實 GZ(數值積分)",x0+10,y0+14);
+  ctx.fillStyle="#ffb454";ctx.fillText("- - GM·sinθ(小角度近似)",x0+10,y0+32);
+}
+function render(){
+  syncFromControls();
+  updateTankReadout();
+  var info=updateShipReadout();
+  drawTank();drawHydro();drawShip(info);drawGZ(info);
+}
+
+/* ===== 互動 ===== */
+["matSel","shapeSel","fluidSel","gravSel","sizeRange","rhoObjRange","rhoFluidRange",
+ "beamRange","depthRange","draftRange","kgRange"].forEach(function(id){
+  $(id).addEventListener("input",function(){state.ship.rolling=false;render();});
+  $(id).addEventListener("change",function(){render();});
+});
+$("heelRange").addEventListener("input",function(){state.ship.rolling=false;render();});
+$("btnDrop").addEventListener("click",function(){syncFromControls();dropFromSurface();startAnim();});
+$("btnLift").addEventListener("click",function(){state.yBottom=TANK.height-0.05;state.vy=0;startAnim();});
+$("btnPush").addEventListener("click",function(){state.yBottom=0;state.vy=0;startAnim();});
+$("btnRoll").addEventListener("click",function(){
+  syncFromControls();var s=state.ship;
+  s.theta=parseFloat($("heelRange").value)*Math.PI/180;s.omega=0;s.capsized=false;s.rolling=true;
+  startAnim();
+});
+$("btnCargoHigh").addEventListener("click",function(){
+  var r=$("kgRange");r.value=clamp(parseFloat(r.value)+0.6,0.2,4);state.ship.rolling=false;render();});
+$("btnCargoLow").addEventListener("click",function(){
+  var r=$("kgRange");r.value=clamp(parseFloat(r.value)-0.6,0.2,4);state.ship.rolling=false;render();});
+$("btnMystery").addEventListener("click",function(){
+  state.mystery=true;
+  state.mysteryRho=Math.round(800+Math.random()*400);
+  $("mysteryStatus").textContent="未知液體已換好:讀細管浸沒長度 L,代入 ρ = m/(V浮筒 + A·L) 估計密度。";
+  render();
+});
+$("btnGuess").addEventListener("click",function(){
+  var guess=parseFloat($("guessInput").value);
+  if(!state.mystery){$("mysteryStatus").textContent="先按「換一杯未知液體」。";return;}
+  if(!isFinite(guess)){$("mysteryStatus").textContent="請輸入你的估計值。";return;}
+  var err=Math.abs(guess-state.mysteryRho);
+  $("mysteryStatus").textContent=(err<=15?"🎉 答對!":"再想想——")+
+    " 真實密度 "+state.mysteryRho+" kg/m³,你的估計 "+guess+"(誤差 "+err.toFixed(0)+")。";
+});
+/* 拖曳物體 */
+(function(){
+  var canvas=$("tankCanvas"),dragging=false;
+  function pos(e){
+    var r=canvas.getBoundingClientRect();
+    var cx=(e.touches?e.touches[0].clientX:e.clientX),cy=(e.touches?e.touches[0].clientY:e.clientY);
+    return {x:(cx-r.left)*760/r.width,y:(cy-r.top)*440/r.height};
+  }
+  function down(e){
+    var p=pos(e),scale=300,tankX=110,floorY=400;
+    var cx=tankX+state.x*scale,botY=floorY-state.yBottom*scale,topY=botY-state.size*scale;
+    if(Math.abs(p.x-cx)<state.size*scale*0.75&&p.y>topY-24&&p.y<botY+24){
+      dragging=true;state.vy=0;if(e.preventDefault)e.preventDefault();
+    }
+  }
+  function move(e){
+    if(!dragging)return;
+    var p=pos(e),scale=300,tankX=110,floorY=400;
+    state.x=clamp((p.x-tankX)/scale,state.size/2,TANK.width-state.size/2);
+    state.yBottom=clamp((floorY-p.y)/scale-state.size/2,0,TANK.height-0.02);
+    state.vy=0;render();
+    if(e.preventDefault)e.preventDefault();
+  }
+  function up(){if(dragging){dragging=false;startAnim();}}
+  canvas.addEventListener("pointerdown",down);
+  canvas.addEventListener("pointermove",move);
+  canvas.addEventListener("pointerup",up);
+  canvas.addEventListener("pointercancel",up);
+})();
+
+var animId=null,lastT=0;
+function startAnim(){
+  if(animId!==null||typeof requestAnimationFrame!=="function")return;
+  lastT=0;
+  var frame=function(t){
+    if(!lastT)lastT=t;
+    var dt=Math.min(0.05,(t-lastT)/1000);lastT=t;
+    stepTank(dt);
+    if(state.ship.rolling){
+      stepRoll(dt);
+      $("heelRange").value=clamp(state.ship.heelDeg,-70,70);
+      if(Math.abs(state.ship.omega)<0.002&&Math.abs(state.ship.theta)<0.01)state.ship.rolling=false;
+      if(state.ship.capsized)state.ship.rolling=false;
+    }
+    render();
+    var geo=tankGeometry(state.yBottom);
+    var settled=Math.abs(state.vy)<0.002&&
+      (state.yBottom<=0.0001||Math.abs(geo.fraction-equilibrium(state.rhoObj,state.rhoFluid).fraction)<0.005||geo.fraction===0);
+    if(!settled||state.ship.rolling){animId=requestAnimationFrame(frame);}
+    else{animId=null;}
+  };
+  animId=requestAnimationFrame(frame);
+}
+
+dropFromSurface();
+state.yBottom=TANK.waterDepth0-draftForFraction(state.shape,state.size,equilibrium(state.rhoObj,state.rhoFluid).fraction);
+render();
+
+window.__app={
+  FLUIDS:FLUIDS,MATERIALS:MATERIALS,GRAVITIES:GRAVITIES,HYDRO:HYDRO,TANK:TANK,SHIP_L:SHIP_L,
+  equilibrium:equilibrium,shapeVolume:shapeVolume,shapeHeight:shapeHeight,
+  fractionForDraft:fractionForDraft,draftForFraction:draftForFraction,
+  forces:forces,apparentWeight:apparentWeight,
+  hydrometerStem:hydrometerStem,densityFromStem:densityFromStem,hydrometerRange:hydrometerRange,
+  hydrostatics:hydrostatics,gzAt:gzAt,rightingMoment:rightingMoment,
+  angleOfVanishingStability:angleOfVanishingStability,
+  tankGeometry:tankGeometry,stepTank:stepTank,dropFromSurface:dropFromSurface,
+  shipParams:shipParams,stepRoll:stepRoll,state:state,render:render
+};
+</script>
+</body>
+</html>
